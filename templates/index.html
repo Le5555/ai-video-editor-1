@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>视频剪辑系统</title>
+  <style>
+    :root{
+      --bg:#f5f7fa;--panel:#fff;--border:#e0e0e0;--muted:#6b7785;--text:#1f2d3d;
+      --primary:#1677ff;--primaryWeak:rgba(22,119,255,.12);
+      --danger:#dc3545;--orange:#ff7a00;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Microsoft YaHei",system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+    .sidebar{position:sticky;top:0;height:100vh;background:#f5f5f5;border-right:1px solid var(--border);padding:14px 10px}
+    .brand{padding:10px 12px;font-weight:800;color:#2c3e50;font-size:14px}
+    .nav{display:flex;flex-direction:column;gap:8px;padding:0 6px}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;color:#5f6b7a;cursor:pointer;user-select:none;transition:background-color .16s,color .16s;position:relative}
+    .nav-item:hover{color:#2c3e50;background:rgba(0,0,0,.04)}
+    .nav-item.active{background:var(--primary);color:#fff}
+    .nav-item.active::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:4px;background:#0b5ed7}
+    .nav-icon{width:18px;height:18px;flex:0 0 auto}
+    .nav-label{font-size:14px;font-weight:600}
+    .main{border-left:1px solid var(--border);padding:18px 18px 26px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+    .topbar-title{font-size:18px;font-weight:800;color:#2c3e50}
+    .topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .btn{border:1px solid var(--border);background:#fff;color:#2c3e50;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;transition:transform .08s,background-color .16s,border-color .16s;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+    .btn:hover{background:#f6f8fa;border-color:#d6d6d6}
+    .btn:active{transform:translateY(1px)}
+    .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+    .btn.primary:hover{background:#0f66e2;border-color:#0f66e2}
+    .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+    .btn.danger:hover{background:#c82333;border-color:#c82333}
+    .btn.orange{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:800;padding:12px 18px;font-size:15px;border-radius:10px}
+    .btn.orange:hover{background:#f17000;border-color:#f17000}
+    .btn[disabled]{opacity:.6;cursor:not-allowed}
+    .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.55);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:none}
+    .btn.loading .spinner{display:inline-block}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .view{opacity:0;transform:translateY(6px);transition:opacity .22s,transform .22s;display:none}
+    .view.active{display:block;opacity:1;transform:translateY(0)}
+    .tabs{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;font-size:13px;cursor:pointer;color:#2c3e50;transition:background-color .16s,border-color .16s,color .16s;user-select:none}
+    .tab:hover{background:#f6f8fa}
+    .tab.active{background:var(--primaryWeak);border-color:rgba(22,119,255,.35);color:var(--primary);font-weight:800}
+    .aiStep{display:none}
+    .aiStep.active{display:block}
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px}
+    .panel + .panel{margin-top:14px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .field{display:flex;flex-direction:column;gap:6px}
+    .label{font-size:12px;color:var(--muted)}
+    .input,.select,.textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;outline:none;font-size:13px;background:#fff}
+    .textarea{min-height:92px;resize:vertical}
+    .input:focus,.select:focus,.textarea:focus{border-color:rgba(22,119,255,.55);box-shadow:0 0 0 3px rgba(22,119,255,.12)}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+    .card{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:220px}
+    .card-cover{height:120px;background:linear-gradient(135deg,rgba(22,119,255,.15),rgba(255,122,0,.10));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;position:relative}
+    .badge{position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:999px;font-size:12px;background:rgba(0,0,0,.06);color:#2c3e50}
+    .badge.video{background:rgba(22,119,255,.12);color:#0f66e2}
+    .badge.audio{background:rgba(220,53,69,.10);color:#c82333}
+    .badge.output{background:rgba(46,204,113,.12);color:#1e8f4d}
+    .card-body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1 1 auto}
+    .card-title{font-weight:800;font-size:13px;line-height:1.25;word-break:break-word}
+    .card-meta{font-size:12px;color:var(--muted);display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+    .card-actions{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+    .btn-mini{padding:7px 10px;border-radius:10px;font-size:12px}
+    .chip-list{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--border);background:#fff;border-radius:999px;font-size:12px;color:#2c3e50}
+    .chip b{font-weight:800}
+    .chip .x{border:none;background:transparent;cursor:pointer;color:#8a94a3;font-size:16px;line-height:1;padding:0}
+    .progress{height:10px;border-radius:999px;background:rgba(0,0,0,.06);overflow:hidden;display:none;margin-top:12px}
+    .progress.show{display:block}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,rgba(255,122,0,.35),rgba(255,122,0,1));border-radius:999px;transition:width .25s ease}
+    .preview-video{width:100%;height:420px;border-radius:10px;background:#000}
+    .toast{position:fixed;right:16px;top:16px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.08);font-size:13px;display:none;z-index:999;max-width:420px}
+    .toast.show{display:block}
+    .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:1000;padding:16px}
+    .mask.show{display:flex}
+    .modal{width:980px;max-width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 16px 44px rgba(0,0,0,.22)}
+    .modal-header{padding:12px 14px;border-bottom:1px solid #eef2f6;display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .modal-title{font-weight:800;font-size:14px;color:#2c3e50}
+    .modal-close{border:none;background:transparent;cursor:pointer;font-size:22px;line-height:1;color:#596979}
+    .modal-body{padding:14px}
+    .media{width:100%;height:520px;background:#000;border-radius:12px}
+    .audio{width:100%}
+    @media(max-width:980px){.app{grid-template-columns:1fr}.sidebar{position:relative;height:auto}.main{border-left:none}.row{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">视频剪辑系统</div>
+      <nav class="nav">
+        <div class="nav-item active" data-view="cloud" id="navCloud">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M4 8.5h6.2l1.6 1.8H20a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path>
+            <path d="M6 8.5V6.6A2.6 2.6 0 0 1 8.6 4h4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+          </svg>
+          <div class="nav-label">云素材库</div>
+        </div>
+        <div class="nav-item" data-view="ai" id="navAI">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M8 10V7.8A3.8 3.8 0 0 1 11.8 4h.4A3.8 3.8 0 0 1 16 7.8V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            <path d="M7 10h10a3 3 0 0 1 3 3v2.5A4.5 4.5 0 0 1 15.5 20h-7A4.5 4.5 0 0 1 4 15.5V13a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path>
+            <path d="M9 14.2h.01M15 14.2h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+          </svg>
+          <div class="nav-label">AI视频剪辑</div>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="topbar-title" id="pageTitle">云素材库</div>
+        <div class="topbar-actions">
+          <label class="btn" title="上传素材（视频/音频）">
+            <input id="uploadInput" type="file" style="display:none" />
+            <span>上传素材</span>
+          </label>
+          <button class="btn danger" id="btnClearMaterials" title="清空素材库（视频/音频）"><span>清空素材库</span></button>
+        </div>
+      </div>
+
+      <!-- 云素材库 -->
+      <section class="view active" id="viewCloud">
+        <div class="tabs" id="cloudTabs">
+          <div class="tab active" data-tab="videos">视频素材库</div>
+          <div class="tab" data-tab="outputs">成品库</div>
+          <div class="tab" data-tab="bgm">BGM库</div>
+        </div>
+
+        <div class="panel">
+          <div class="row">
+            <div class="field">
+              <div class="label">搜索（按文件名）</div>
+              <input id="cloudSearch" class="input" placeholder="输入关键词搜索…" />
+            </div>
+            <div class="field">
+              <div class="label">筛选（预留）</div>
+              <select id="cloudFilter" class="select">
+                <option value="all">全部</option>
+                <option value="recent">最近上传/生成</option>
+              </select>
+            </div>
+          </div>
+          <div class="label" style="margin-top:10px;">提示：点击“添加到剪辑轨道”可在 AI 模块一键生成，无需输入编号。</div>
+          <div id="cloudGrid" class="grid"></div>
+        </div>
+      </section>
+
+      <!-- AI视频剪辑 -->
+      <section class="view" id="viewAI">
+        <div class="tabs" id="aiTabs" style="max-width:980px;margin:0 auto 14px;">
+          <div class="tab active" data-tab="copy">文案</div>
+          <div class="tab" data-tab="tts">配音</div>
+          <div class="tab" data-tab="edit">剪辑生成</div>
+        </div>
+
+        <div class="aiStep active" data-step="copy">
+        <div class="panel" style="max-width:980px;margin:0 auto;">
+          <div class="row">
+            <div class="field">
+              <div class="label">AI文案生成：主题</div>
+              <input id="copyTheme" class="input" placeholder="例如：冬日城市漫游 / 美食探店 / 旅行Vlog" />
+            </div>
+            <div class="field">
+              <div class="label">关键词（可选）</div>
+              <input id="copyKeywords" class="input" placeholder="例如：温暖、治愈、街景、镜头感…" />
+            </div>
+            <div class="field">
+              <div class="label">生成数量（1~10）</div>
+              <input id="copyCount" class="input" value="6" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <div class="label">参考文案（可选）</div>
+            <textarea id="copyRef" class="textarea" placeholder="粘贴一段参考文案（当前为本地模板生成演示）。"></textarea>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn primary" id="btnCopyGen"><span class="spinner"></span><span>生成</span></button>
+            <button class="btn" id="btnCopyClear"><span>清空</span></button>
+            <button class="btn" id="btnCopyCopy"><span>复制</span></button>
+          </div>
+          <div class="row" id="copyPickRow" style="margin-top:10px;display:none;">
+            <div class="field">
+              <div class="label">选择文案版本</div>
+              <select id="copyPick" class="select"></select>
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <div class="label">文案预览/编辑</div>
+            <textarea id="copyOut" class="textarea" placeholder="生成的文案会出现在这里，你也可以直接编辑。"></textarea>
+          </div>
+        </div>
+        </div>
+
+        <div class="aiStep" data-step="tts">
+        <div class="panel" style="max-width:980px;margin:14px auto 0;">
+          <div class="row">
+            <div class="field">
+              <div class="label">音色选择（演示）</div>
+              <select id="voiceSelect" class="select">
+                <option value="female">标准女声</option>
+                <option value="male">磁性男声</option>
+                <option value="kid">童声</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="label">自定义音色上传（演示）</div>
+              <input id="voiceUpload" class="input" type="file" />
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn" id="btnVoicePreview"><span>试听</span></button>
+            <button class="btn primary" id="btnVoiceSave"><span class="spinner"></span><span>生成并加入素材库</span></button>
+          </div>
+          <div class="label" style="margin-top:8px;">说明：试听仅用于预览；“生成并加入素材库”会把音频写入音频素材库并自动设为配音轨。</div>
+        </div>
+        </div>
+
+        <div class="aiStep" data-step="edit">
+        <div class="panel" style="max-width:980px;margin:14px auto 0;">
+          <div class="row">
+            <div class="field">
+              <div class="label">视频素材选择（来自云素材库/本地上传）</div>
+              <div class="chip-list" id="selectedVideos"></div>
+              <div class="label" style="margin-top:8px;">小提示：去“云素材库 → 视频素材库”点“添加到剪辑轨道”。</div>
+            </div>
+            <div class="field">
+              <div class="label">本地上传视频并添加</div>
+              <input id="aiVideoUpload" class="input" type="file" accept=".mp4,.avi,.mov" />
+              <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+                <button class="btn" id="btnAiGen"><span>AI生成（占位）</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:980px;margin:14px auto 0;">
+          <div class="row">
+            <div class="field">
+              <div class="label">配音（来自 TTS / 音频素材库）</div>
+              <div class="chip-list" id="selectedVoice"></div>
+              <div class="label" style="margin-top:8px;">提示：在“配音”模块点“生成并加入素材库”会自动设为配音轨。</div>
+
+              <div class="label" style="margin-top:12px;">BGM库选择（来自云素材库）</div>
+              <div class="chip-list" id="selectedBgm"></div>
+              <div class="label" style="margin-top:8px;">去“云素材库 → BGM库”点“添加到剪辑轨道”。</div>
+            </div>
+            <div class="field">
+              <div class="label">BGM设置（演示）</div>
+              <div class="row">
+                <div class="field">
+                  <div class="label">音量</div>
+                  <input id="bgmVolume" class="input" type="range" min="0" max="100" value="60" />
+                </div>
+                <div class="field">
+                  <div class="label">循环</div>
+                  <select id="bgmLoop" class="select">
+                    <option value="auto">按视频长度截断</option>
+                    <option value="loop">循环（后端未实现）</option>
+                  </select>
+                </div>
+              </div>
+              <div class="label">说明：当前后端剪辑仅支持“添加/不添加 BGM”。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:980px;margin:14px auto 0;">
+          <div class="row">
+            <div class="field">
+              <div class="label">输出设置（演示）</div>
+              <div class="row">
+                <div class="field">
+                  <div class="label">分辨率</div>
+                  <select id="outResolution" class="select">
+                    <option value="auto">自动</option>
+                    <option value="1080p">1080p</option>
+                    <option value="720p">720p</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <div class="label">视频比例</div>
+                  <select id="outRatio" class="select">
+                    <option value="auto">自动</option>
+                    <option value="16:9">16:9</option>
+                    <option value="9:16">9:16</option>
+                    <option value="1:1">1:1</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="label">播放速度</div>
+              <select id="outSpeed" class="select">
+                <option value="1">1.0x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+              <div class="label">说明：后端支持 0.5~2.0。</div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div class="field">
+              <div class="label">字幕（跟配音同步）</div>
+              <label style="display:flex;align-items:center;gap:8px;">
+                <input id="subEnable" type="checkbox" />
+                <span style="font-size:13px;color:#2c3e50;">生成并烧录字幕（需要已选择配音音频作为 BGM）</span>
+              </label>
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;gap:10px;">
+              <button class="btn" id="btnSubPreview" type="button">生成字幕预览</button>
+              <a class="btn" id="btnSubDownload" target="_blank" style="display:none;">下载SRT</a>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:center;margin-top:14px;">
+            <button class="btn orange" id="btnGenerate"><span class="spinner"></span><span>一键生成AI剪辑视频</span></button>
+          </div>
+          <div class="progress" id="progress"><div class="bar" id="progressBar"></div></div>
+          <div class="label" id="progressText" style="margin-top:8px;display:none;"></div>
+        </div>
+
+        <div class="panel" style="max-width:980px;margin:14px auto 0;">
+          <div class="label" style="margin-bottom:8px;">视频预览区（生成中/已生成）</div>
+          <video id="aiPreviewVideo" class="preview-video" controls>
+            <source id="aiPreviewSource" type="video/mp4" />
+            您的浏览器不支持HTML5视频播放，请更换浏览器后重试
+          </video>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+            <a id="btnExport" class="btn" target="_blank" style="display:none;">导出/下载</a>
+            <button class="btn" id="btnFullscreen" style="display:none;">全屏</button>
+            <button class="btn" id="btnOpenOutputs">查看成品库</button>
+          </div>
+        </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="mask" id="mask" onclick="onMaskClick(event)">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modalTitle">预览</div>
+        <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <video id="modalVideo" class="media" controls style="display:none;">
+          <source id="modalVideoSource" type="video/mp4" />
+        </video>
+        <audio id="modalAudio" class="audio" controls style="display:none;"></audio>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===========================
+    // 前端逻辑检查与修复
+    // - 关键修复：恢复 index.html 使 "/" 可渲染
+    // - 交互优化：素材/成品可浏览；剪辑从“编号输入”改为“选择式”
+    // - 数据接口：/api/materials /api/material/upload /api/delete-material /api/outputs /api/output/delete /api/editor/edit
+    // ===========================
+
+    // 捕获前端异常：避免“按不动/空白”但没有提示
+    (function attachFrontEndErrorReporter() {
+      function notify(msg) {
+        try {
+          const el = document.getElementById("toast");
+          if (!el) return;
+          el.innerText = String(msg || "");
+          el.style.borderColor = "rgba(220,53,69,0.35)";
+          el.classList.add("show");
+          clearTimeout(notify._t);
+          notify._t = setTimeout(() => el.classList.remove("show"), 8000);
+        } catch (e) {}
+      }
+      window.addEventListener("error", (e) => {
+        const msg = e && e.message ? e.message : "unknown error";
+        notify(`JS错误：${msg}`);
+      });
+      window.addEventListener("unhandledrejection", (e) => {
+        const reason = e && e.reason ? (e.reason.message || String(e.reason)) : "unknown rejection";
+        notify(`异步错误：${reason}`);
+      });
+    })();
+
+    const state = {
+      view: "cloud",
+      cloudTab: "videos",
+      aiTab: "copy",
+      materials: [],
+      outputs: [],
+      timeline: null, // { clips: [{id, materialId}], voice: {materialId} | null, bgm: {materialId} | null, global: { speed } }
+    };
+
+    const STORAGE_KEYS = { view: "ve.activeView", cloudTab: "ve.cloudTab", aiTab: "ve.aiTab", timeline: "ve.timeline" };
+    const $ = (id) => document.getElementById(id);
+
+    function createTimeline() {
+      return { clips: [], voice: null, bgm: null, global: { speed: 1.0 } };
+    }
+
+    function safeParseJson(value) {
+      try { return JSON.parse(value); } catch (e) { return null; }
+    }
+
+    function loadTimeline() {
+      const raw = localStorage.getItem(STORAGE_KEYS.timeline);
+      const parsed = safeParseJson(raw);
+      if (!parsed || typeof parsed !== "object") return createTimeline();
+      const clips = Array.isArray(parsed.clips) ? parsed.clips : [];
+      const bgm = parsed.bgm && typeof parsed.bgm === "object" ? parsed.bgm : null;
+      const voice = parsed.voice && typeof parsed.voice === "object" ? parsed.voice : null;
+      const global = parsed.global && typeof parsed.global === "object" ? parsed.global : {};
+      const normalized = createTimeline();
+      normalized.clips = clips
+        .filter(c => c && typeof c === "object" && Number.isFinite(Number(c.materialId)))
+        .map(c => ({ id: String(c.id || ""), materialId: Number(c.materialId) }))
+        .filter(c => c.id);
+      normalized.bgm = bgm && Number.isFinite(Number(bgm.materialId)) ? { materialId: Number(bgm.materialId) } : null;
+      normalized.voice = voice && Number.isFinite(Number(voice.materialId)) ? { materialId: Number(voice.materialId) } : null;
+      normalized.global.speed = Number.isFinite(Number(global.speed)) ? Number(global.speed) : 1.0;
+      return normalized;
+    }
+
+    function saveTimeline() {
+      try { localStorage.setItem(STORAGE_KEYS.timeline, JSON.stringify(state.timeline)); } catch (e) {}
+    }
+
+    function newClipId() {
+      return `${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+
+    function materialNameById(materialId) {
+      const m = state.materials.find(x => x.id === materialId);
+      if (!m) return `素材(${materialId})`;
+      return m.name || normalizePath(m.path).split("/").pop() || `素材(${materialId})`;
+    }
+
+    function addVideoClip(materialId) {
+      if (!state.timeline) state.timeline = createTimeline();
+      state.timeline.clips.push({ id: newClipId(), materialId });
+      saveTimeline();
+      renderSelectedVideos();
+    }
+
+    function setBgm(materialId) {
+      if (!state.timeline) state.timeline = createTimeline();
+      state.timeline.bgm = { materialId };
+      saveTimeline();
+      renderSelectedBgm();
+    }
+
+    function setVoice(materialId) {
+      if (!state.timeline) state.timeline = createTimeline();
+      state.timeline.voice = { materialId };
+      saveTimeline();
+      renderSelectedVoice();
+    }
+
+    function showToast(text, type = "info", timeoutMs = 2200) {
+      const el = $("toast");
+      el.innerText = text;
+      el.style.borderColor = type === "error" ? "rgba(220,53,69,0.35)" : "rgba(22,119,255,0.25)";
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), timeoutMs);
+    }
+
+    function setButtonLoading(btn, loading) {
+      if (!btn) return;
+      btn.classList.toggle("loading", loading);
+      btn.disabled = loading;
+    }
+
+    function normalizePath(p) { return String(p || "").replaceAll("\\\\", "/"); }
+    function toUploadsUrl(pathFromDb) {
+      const normalized = normalizePath(pathFromDb);
+      const trimmed = normalized.startsWith("uploads/") ? normalized.slice("uploads/".length) : normalized;
+      return `/uploads/${trimmed}`;
+    }
+    function formatSize(bytes) {
+      if (bytes === null || bytes === undefined) return "-";
+      const mb = bytes / 1024 / 1024;
+      if (mb >= 1) return `${mb.toFixed(2)} MB`;
+      const kb = bytes / 1024;
+      if (kb >= 1) return `${kb.toFixed(0)} KB`;
+      return `${bytes} B`;
+    }
+    function formatDuration(sec) {
+      if (!sec || !isFinite(sec)) return "-";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+    function escapeHtml(s) {
+      return String(s || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    async function apiGet(url) {
+      const res = await fetch(url, { method: "GET" });
+      return await res.json();
+    }
+    async function apiPost(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      return await res.json();
+    }
+    async function uploadMaterialFile(file) {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/material/upload", { method: "POST", body: form });
+      return await res.json();
+    }
+
+    let aiCopyOptions = [];
+    function setAiCopyOptions(options) {
+      aiCopyOptions = Array.isArray(options) ? options : [];
+      const row = $("copyPickRow");
+      const pick = $("copyPick");
+      if (!row || !pick) return;
+      if (aiCopyOptions.length > 1) {
+        pick.innerHTML = aiCopyOptions
+          .map((o, i) => `<option value="${i}">${escapeHtml(o.title || ("文案 " + (i + 1)))}</option>`)
+          .join("");
+        pick.value = "0";
+        row.style.display = "";
+      } else {
+        pick.innerHTML = "";
+        row.style.display = "none";
+      }
+    }
+    function applyAiCopyOption(index) {
+      const idx = Number(index) || 0;
+      const chosen = aiCopyOptions[idx] && aiCopyOptions[idx].text ? String(aiCopyOptions[idx].text) : "";
+      if (chosen) $("copyOut").value = chosen;
+    }
+    function getTtsText(maxLen = 500) {
+      const raw = ($("copyOut").value || "").trim();
+      const cleaned = raw
+        .split("\n")
+        .map(s => String(s || "").trim())
+        .filter(Boolean)
+        .filter(s => !/^(方案\d+|镜头建议|字幕\/分句|旁白示例|结尾引导|场景\/拍摄建议)[:：]?/.test(s))
+        .join("\n");
+      return cleaned.slice(0, maxLen);
+    }
+
+    function setView(view) {
+      state.view = view;
+      localStorage.setItem(STORAGE_KEYS.view, view);
+      $("navCloud").classList.toggle("active", view === "cloud");
+      $("navAI").classList.toggle("active", view === "ai");
+      $("viewCloud").classList.toggle("active", view === "cloud");
+      $("viewAI").classList.toggle("active", view === "ai");
+      $("pageTitle").innerText = view === "cloud" ? "云素材库" : "AI视频剪辑";
+    }
+
+    function setCloudTab(tab) {
+      state.cloudTab = tab;
+      localStorage.setItem(STORAGE_KEYS.cloudTab, tab);
+      const cloudTabsEl = $("cloudTabs");
+      if (cloudTabsEl) {
+        [...cloudTabsEl.querySelectorAll(".tab")].forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+      }
+      try { renderCloud(); } catch (e) { /* ignore */ }
+    }
+
+    function setAiTab(tab) {
+      state.aiTab = tab;
+      localStorage.setItem(STORAGE_KEYS.aiTab, tab);
+      const aiTabsEl = $("aiTabs");
+      if (aiTabsEl) {
+        [...aiTabsEl.querySelectorAll(".tab")].forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+      }
+      const viewAiEl = $("viewAI");
+      if (viewAiEl) {
+        [...viewAiEl.querySelectorAll(".aiStep")].forEach(s => s.classList.toggle("active", s.dataset.step === tab));
+      }
+    }
+
+    // -------- Preview modal --------
+    function openModal(title, kind, url) {
+      $("modalTitle").innerText = title || "预览";
+      const video = $("modalVideo");
+      const videoSource = $("modalVideoSource");
+      const audio = $("modalAudio");
+
+      if (kind === "audio") {
+        video.style.display = "none";
+        videoSource.src = "";
+        audio.style.display = "block";
+        audio.src = url;
+        audio.load();
+      } else {
+        audio.style.display = "none";
+        audio.src = "";
+        video.style.display = "block";
+        videoSource.src = url;
+        video.load();
+      }
+      $("mask").classList.add("show");
+    }
+
+    function closeModal() {
+      try { $("modalVideo").pause(); } catch (e) {}
+      try { $("modalAudio").pause(); } catch (e) {}
+      $("modalVideoSource").src = "";
+      $("modalAudio").src = "";
+      $("modalVideo").style.display = "none";
+      $("modalAudio").style.display = "none";
+      $("mask").classList.remove("show");
+    }
+
+    function onMaskClick(event) {
+      if (event.target && event.target.id === "mask") closeModal();
+    }
+
+    // -------- Cards rendering --------
+    function renderMaterialCard(m) {
+      const isVideo = m.type === "video";
+      const badge = isVideo ? "video" : "audio";
+      const badgeLabel = isVideo ? "视频" : "音频";
+      const coverText = isVideo ? "视频素材" : "BGM素材";
+      const filename = normalizePath(m.path || "").split("/").pop() || "-";
+      return `
+        <div class="card-cover">
+          <span class="badge ${badge}">${badgeLabel}</span>
+          ${coverText}
+        </div>
+        <div class="card-body">
+          <div class="card-title">${escapeHtml(m.name || filename)}</div>
+          <div class="card-meta">
+            <div>存储：${escapeHtml(filename)}</div>
+            <div>上传：${escapeHtml(m.create_time || "-")}</div>
+            <div>时长：<span data-meta="duration">-</span></div>
+            <div>分辨率：<span data-meta="resolution">-</span></div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-mini" data-action="preview">预览</button>
+            <a class="btn btn-mini" data-action="download" target="_blank">下载</a>
+            <button class="btn btn-mini primary" data-action="add">添加到剪辑轨道</button>
+            <button class="btn btn-mini danger" data-action="delete">删除</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOutputCard(o) {
+      return `
+        <div class="card-cover">
+          <span class="badge output">成品</span>
+          成品视频
+        </div>
+        <div class="card-body">
+          <div class="card-title">${escapeHtml(o.filename || "-")}</div>
+          <div class="card-meta">
+            <div>大小：${formatSize(o.size)}</div>
+            <div>更新时间：${escapeHtml(o.update_time || "-")}</div>
+            <div>预览：在线播放</div>
+            <div></div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-mini" data-action="preview">预览</button>
+            <button class="btn btn-mini" data-action="edit">编辑</button>
+            <button class="btn btn-mini danger" data-action="delete">删除</button>
+            <button class="btn btn-mini" data-action="share">分享</button>
+            <a class="btn btn-mini" data-action="download" target="_blank">下载</a>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindMaterialCard(card, m) {
+      const url = toUploadsUrl(m.path);
+      card.querySelector('[data-action="download"]').href = url;
+      card.querySelector('[data-action="preview"]').onclick = () =>
+        openModal(m.name || "预览", m.type === "audio" ? "audio" : "video", url);
+      card.querySelector('[data-action="add"]').onclick = () => {
+        if (!state.timeline) state.timeline = createTimeline();
+        if (m.type === "video") {
+          addVideoClip(m.id);
+          showToast("已添加到剪辑轨道");
+        } else {
+          setBgm(m.id);
+          showToast("已选择 BGM");
+        }
+      };
+      card.querySelector('[data-action="delete"]').onclick = async () => {
+        if (!confirm(`确定删除素材吗？\n${m.name || m.id}`)) return;
+        try {
+          let resData = await apiPost("/api/delete-material", { file_path: m.path, material_id: m.id });
+          if (resData.status === "success") {
+            showToast("删除成功");
+            await bootstrapData();
+          } else {
+            if (resData.code === 409) {
+              const ok = confirm(`${resData.message || "该素材被任务引用，确定强制删除吗？"}\n强制删除会导致历史任务引用变为无效。`);
+              if (ok) {
+                resData = await apiPost("/api/delete-material", { file_path: m.path, material_id: m.id, force: true });
+                if (resData.status === "success") {
+                  showToast("已强制删除");
+                  await bootstrapData();
+                  return;
+                }
+              }
+            }
+            showToast(`删除失败：${resData.message || "未知错误"}`, "error");
+          }
+        } catch (e) {
+          showToast(`删除异常：${e.message}`, "error");
+        }
+      };
+      if (m.type === "video") loadVideoMeta(m, card);
+      if (m.type === "audio") loadAudioMeta(m, card);
+    }
+
+    function bindOutputCard(card, o) {
+      card.querySelector('[data-action="preview"]').onclick = () => openModal(o.filename || "预览", "video", o.preview_url);
+      card.querySelector('[data-action="download"]').href = o.download_url || "#";
+      card.querySelector('[data-action="delete"]').onclick = async () => {
+        if (!confirm(`确定删除成品视频吗？\n${o.filename}`)) return;
+        try {
+          const resData = await apiPost("/api/output/delete", { filename: o.filename });
+          if (resData.code === 200) {
+            showToast("删除成功");
+            await bootstrapData();
+          } else {
+            showToast(`删除失败：${resData.msg || "未知错误"}`, "error");
+          }
+        } catch (e) {
+          showToast(`删除异常：${e.message}`, "error");
+        }
+      };
+      card.querySelector('[data-action="edit"]').onclick = () => {
+        setView("ai");
+        showToast("已进入 AI 视频剪辑（后续可扩展：成品回填时间线）。");
+      };
+      card.querySelector('[data-action="share"]').onclick = async () => {
+        const url = location.origin + (o.preview_url || "");
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast("已复制分享链接到剪贴板");
+        } catch (e) {
+          showToast("复制失败，请手动复制预览链接", "error");
+        }
+      };
+    }
+
+    function renderCloud() {
+      const q = $("cloudSearch").value.trim().toLowerCase();
+      const tab = state.cloudTab;
+      const grid = $("cloudGrid");
+      grid.innerHTML = "";
+
+      let items = [];
+      if (tab === "videos") items = state.materials.filter(m => m.type === "video");
+      else if (tab === "bgm") items = state.materials.filter(m => m.type === "audio");
+      else items = state.outputs;
+
+      if (q) {
+        items = items.filter(item => {
+          const name = (item.name || item.filename || "").toLowerCase();
+          const path = (item.path || "").toLowerCase();
+          return name.includes(q) || path.includes(q);
+        });
+      }
+
+      if (!items.length) {
+        grid.innerHTML = `<div class="label">暂无数据</div>`;
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement("div");
+        card.className = "card";
+        if (tab === "outputs") {
+          card.innerHTML = renderOutputCard(item);
+          bindOutputCard(card, item);
+        } else {
+          card.innerHTML = renderMaterialCard(item);
+          bindMaterialCard(card, item);
+        }
+        grid.appendChild(card);
+      }
+    }
+
+    function loadVideoMeta(m, card) {
+      try {
+        const url = toUploadsUrl(m.path);
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.src = url;
+        v.onloadedmetadata = () => {
+          const durationEl = card.querySelector('[data-meta="duration"]');
+          const resolutionEl = card.querySelector('[data-meta="resolution"]');
+          if (durationEl) durationEl.innerText = formatDuration(v.duration);
+          if (resolutionEl) resolutionEl.innerText = `${v.videoWidth}x${v.videoHeight}`;
+        };
+      } catch (e) {}
+    }
+
+    function loadAudioMeta(m, card) {
+      try {
+        const url = toUploadsUrl(m.path);
+        const a = document.createElement("audio");
+        a.preload = "metadata";
+        a.src = url;
+        a.onloadedmetadata = () => {
+          const durationEl = card.querySelector('[data-meta="duration"]');
+          const resolutionEl = card.querySelector('[data-meta="resolution"]');
+          if (durationEl) durationEl.innerText = formatDuration(a.duration);
+          if (resolutionEl) resolutionEl.innerText = "-";
+        };
+      } catch (e) {}
+    }
+
+    function renderSelectedVideos() {
+      const box = $("selectedVideos");
+      box.innerHTML = "";
+      const clips = (state.timeline && Array.isArray(state.timeline.clips)) ? state.timeline.clips : [];
+      if (!clips.length) {
+        box.innerHTML = `<div class="label">尚未选择视频素材。去“云素材库 → 视频素材库”点击“添加到剪辑轨道”。</div>`;
+        return;
+      }
+      clips.forEach((clip, idx) => {
+        const name = materialNameById(clip.materialId);
+        const chip = document.createElement("div");
+        chip.className = "chip";
+        chip.innerHTML = `
+          <b>${idx + 1}</b>
+          <span>${escapeHtml(name)}</span>
+          <button class="x" title="上移" data-action="up">↑</button>
+          <button class="x" title="下移" data-action="down">↓</button>
+          <button class="x" title="移除" data-action="remove">×</button>
+        `;
+        chip.querySelector('[data-action="up"]').onclick = () => {
+          if (idx <= 0) return;
+          const arr = state.timeline.clips;
+          [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+          saveTimeline();
+          renderSelectedVideos();
+        };
+        chip.querySelector('[data-action="down"]').onclick = () => {
+          const arr = state.timeline.clips;
+          if (idx >= arr.length - 1) return;
+          [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+          saveTimeline();
+          renderSelectedVideos();
+        };
+        chip.querySelector('[data-action="remove"]').onclick = () => {
+          state.timeline.clips = state.timeline.clips.filter(c => c.id !== clip.id);
+          saveTimeline();
+          renderSelectedVideos();
+        };
+        box.appendChild(chip);
+      });
+    }
+
+    function renderSelectedBgm() {
+      const box = $("selectedBgm");
+      box.innerHTML = "";
+      const bgm = state.timeline ? state.timeline.bgm : null;
+      if (!bgm) {
+        box.innerHTML = `<div class="label">未选择 BGM（可不选）。</div>`;
+        return;
+      }
+      const name = materialNameById(bgm.materialId);
+      const chip = document.createElement("div");
+      chip.className = "chip";
+      chip.innerHTML = `<b>BGM</b><span>${escapeHtml(name)}</span><button class="x" title="移除">×</button>`;
+      chip.querySelector(".x").onclick = () => {
+        state.timeline.bgm = null;
+        saveTimeline();
+        renderSelectedBgm();
+      };
+      box.appendChild(chip);
+    }
+
+    function renderSelectedVoice() {
+      const box = $("selectedVoice");
+      if (!box) return;
+      box.innerHTML = "";
+      const voice = state.timeline ? state.timeline.voice : null;
+      if (!voice) {
+        box.innerHTML = `<div class="label">未选择配音（建议先用 TTS 生成并设为配音）。</div>`;
+        return;
+      }
+      const name = materialNameById(voice.materialId);
+      const chip = document.createElement("div");
+      chip.className = "chip";
+      chip.innerHTML = `<b>配音</b><span>${escapeHtml(name)}</span><button class="x" title="移除">×</button>`;
+      chip.querySelector(".x").onclick = () => {
+        state.timeline.voice = null;
+        saveTimeline();
+        renderSelectedVoice();
+      };
+      box.appendChild(chip);
+    }
+
+    function generateCopyLocal(theme, keywords, ref) {
+      const kw = keywords ? `关键词：${keywords}\n` : "";
+      const refLine = ref ? `参考：${ref.slice(0, 80)}${ref.length > 80 ? "…" : ""}\n` : "";
+      // 兜底：仅生成口播文案（不输出镜头建议），避免误用为字幕/配音默认内容
+      const lines = [];
+      lines.push(`今天带你用 15 秒感受「${theme || "这段故事"}」。`);
+      if (keywords) lines.push(`关键词是：${keywords}。`);
+      if (refLine.trim()) lines.push(refLine.trim());
+      lines.push(`这次我们从“${keywords || theme || "主题"}”里挑 3 个最有意思的点来说。`);
+      lines.push(`第一，${keywords || "这个点"}到底有什么不一样？`);
+      lines.push(`第二，怎么选、怎么做、怎么拍才更有氛围？`);
+      lines.push("第三，如果你也喜欢这种节奏，记得点赞收藏，评论区告诉我你还想看什么。");
+      return lines.join("\n");
+    }
+
+    async function onGenerate() {
+      const btn = $("btnGenerate");
+      const clips = state.timeline ? state.timeline.clips : [];
+      if (!clips || clips.length === 0) {
+        showToast("请先选择至少 1 个视频素材", "error");
+        return;
+      }
+      setButtonLoading(btn, true);
+      $("progress").classList.add("show");
+      $("progressText").style.display = "block";
+      $("progressText").innerText = "任务已创建…";
+      $("progressBar").style.width = "5%";
+      try {
+        const speed = parseFloat($("outSpeed").value || "1");
+        if (!state.timeline) state.timeline = createTimeline();
+        state.timeline.global.speed = speed;
+        saveTimeline();
+        const videoIds = state.timeline.clips.map(c => c.materialId);
+        const voiceId = state.timeline.voice ? state.timeline.voice.materialId : null;
+        const bgmId = state.timeline.bgm ? state.timeline.bgm.materialId : null;
+
+        let subtitlePath = null;
+        if ($("subEnable") && $("subEnable").checked) {
+          if (!voiceId) throw new Error("请先生成配音并设为配音轨，再生成字幕");
+          const subText = getTtsText(500);
+          if (!subText) throw new Error("请先生成/填写文案（用于字幕）");
+          const resSub = await apiPost("/api/ai/subtitle/srt", { text: subText, audio_material_id: voiceId });
+          if (!resSub || resSub.code !== 200) throw new Error((resSub && resSub.msg) || "字幕生成失败");
+          subtitlePath = resSub.data && resSub.data.path;
+          if (subtitlePath) {
+            $("btnSubDownload").style.display = "inline-flex";
+            $("btnSubDownload").href = resSub.data.preview_url || "#";
+          }
+        }
+
+        // 产品级：使用异步任务，避免请求阻塞
+        const resData = await apiPost("/api/editor/edit_async", { video_ids: videoIds, voice_id: voiceId, bgm_id: bgmId, speed, subtitle_path: subtitlePath });
+        if (resData.code !== 200) throw new Error(resData.msg || "创建任务失败");
+        const taskId = resData.data.task_id;
+        $("progressText").innerText = `任务进行中：#${taskId}`;
+
+        await pollTaskUntilDone(taskId);
+      } catch (e) {
+        showToast(`生成失败：${e.message}`, "error", 3500);
+      } finally {
+        setButtonLoading(btn, false);
+        $("progress").classList.remove("show");
+        $("progressText").style.display = "none";
+        $("progressBar").style.width = "0%";
+      }
+    }
+
+    async function pollTaskUntilDone(taskId) {
+      const start = Date.now();
+      const timeoutMs = 10 * 60 * 1000; // 10 minutes
+      while (true) {
+        if (Date.now() - start > timeoutMs) {
+          throw new Error("任务超时，请稍后在任务列表/成品库查看结果");
+        }
+        const res = await apiGet(`/api/tasks/${taskId}`);
+        if (res.code !== 200) {
+          throw new Error(res.msg || "查询任务失败");
+        }
+        const task = res.data || {};
+        const progress = Number(task.progress || 0);
+        $("progressBar").style.width = `${Math.max(5, Math.min(progress, 100))}%`;
+        $("progressText").innerText = `任务 #${taskId}：${task.status || "pending"}（${progress}%）`;
+
+        if (task.status === "success") {
+          const previewUrl = task.preview_url;
+          const outputFilename = task.output_filename;
+          const downloadUrl = outputFilename ? `/api/download/video/${outputFilename}` : "#";
+          if (previewUrl) {
+            $("aiPreviewSource").src = previewUrl;
+            $("aiPreviewVideo").load();
+            $("btnExport").style.display = "inline-flex";
+            $("btnFullscreen").style.display = "inline-flex";
+            $("btnExport").href = downloadUrl;
+          }
+          showToast("生成完成：已更新预览区");
+          await bootstrapData();
+          return;
+        }
+        if (task.status === "fail") {
+          throw new Error(task.error_message || "剪辑失败");
+        }
+        await new Promise(r => setTimeout(r, 900));
+      }
+    }
+
+    async function bootstrapData() {
+      try {
+        if (!state.timeline) state.timeline = loadTimeline();
+        const mats = await apiGet("/api/materials");
+        if (mats.code !== 200) throw new Error(mats.msg || "获取素材失败");
+        state.materials = mats.data || [];
+        const outs = await apiGet("/api/outputs");
+        if (outs.code !== 200) throw new Error(outs.msg || "获取成品失败");
+        state.outputs = outs.data || [];
+        renderSelectedVideos();
+        renderSelectedVoice();
+        renderSelectedBgm();
+        renderCloud();
+      } catch (e) {
+        showToast(`加载数据失败：${e.message}`, "error", 3500);
+      }
+    }
+
+    async function bootstrapVoices() {
+      try {
+        const res = await apiGet("/api/ai/tts/voices");
+        if (!res || res.code !== 200) return;
+        const voices = res.data || [];
+        if (!Array.isArray(voices) || voices.length === 0) return;
+        const select = $("voiceSelect");
+        const prev = select.value;
+        select.innerHTML = voices.map(v => {
+          const value = (v && (v.key ?? v.id)) ?? "";
+          const name = (v && v.name) ? String(v.name) : String(value);
+          return `<option value="${String(value)}">${escapeHtml(name)}</option>`;
+        }).join("");
+        if (prev) select.value = prev;
+      } catch (e) {}
+    }
+
+    function initFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const view = params.get("view");
+      const tab = params.get("tab");
+      const aiTab = params.get("aiTab");
+      if (view === "ai") localStorage.setItem(STORAGE_KEYS.view, "ai");
+      if (tab) localStorage.setItem(STORAGE_KEYS.cloudTab, tab);
+      if (aiTab) localStorage.setItem(STORAGE_KEYS.aiTab, aiTab);
+    }
+
+    function bindEvents() {
+      $("navCloud").onclick = () => setView("cloud");
+      $("navAI").onclick = () => { setView("ai"); setAiTab(localStorage.getItem(STORAGE_KEYS.aiTab) || "copy"); };
+
+      const cloudTabsEl = $("cloudTabs");
+      if (cloudTabsEl) {
+        cloudTabsEl.addEventListener("click", (e) => {
+          const el = e.target.closest(".tab");
+          if (!el) return;
+          setCloudTab(el.dataset.tab);
+        });
+      }
+
+      const aiTabsEl = $("aiTabs");
+      if (aiTabsEl) {
+        aiTabsEl.addEventListener("click", (e) => {
+          const el = e.target.closest(".tab");
+          if (!el) return;
+          setAiTab(el.dataset.tab);
+        });
+      }
+      $("cloudSearch").addEventListener("input", () => renderCloud());
+      $("cloudFilter").addEventListener("change", () => renderCloud());
+
+      $("uploadInput").accept = ".mp4,.avi,.mov,.mp3,.wav,.flac";
+      $("uploadInput").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          showToast("正在上传…");
+          const resData = await uploadMaterialFile(file);
+          if (resData.code !== 200) throw new Error(resData.msg || "上传失败");
+          showToast("上传成功，已刷新素材库");
+          await bootstrapData();
+        } catch (err) {
+          showToast(`上传失败：${err.message}`, "error", 3500);
+        } finally {
+          e.target.value = "";
+        }
+      };
+
+      $("btnClearMaterials").onclick = async () => {
+        if (!confirm("确定清空素材库吗？此操作将删除视频/音频素材文件与数据库记录。")) return;
+        try {
+          const resData = await apiPost("/api/materials/clear", { confirm: true });
+          if (resData.code !== 200) throw new Error(resData.msg || "清空失败");
+          showToast("素材库已清空");
+          state.timeline = createTimeline();
+          saveTimeline();
+          await bootstrapData();
+        } catch (e) {
+          showToast(`清空失败：${e.message}`, "error", 3500);
+        }
+      };
+
+      $("btnCopyGen").onclick = async () => {
+        const btn = $("btnCopyGen");
+        setButtonLoading(btn, true);
+        try {
+          const theme = $("copyTheme").value.trim();
+          const keywords = $("copyKeywords").value.trim();
+          const ref = $("copyRef").value.trim();
+          const count = Math.max(1, Math.min(10, Number.parseInt(String($("copyCount").value || "6"), 10) || 6));
+          try {
+            const resData = await apiPost("/api/ai/copy/generate", {
+              theme,
+              keywords,
+              reference: ref,
+              count,
+            });
+            if (resData.code !== 200) throw new Error(resData.msg || "AI generate failed");
+            const copies = (resData.data && resData.data.copies) || [];
+            if (!Array.isArray(copies) || copies.length === 0) throw new Error("AI returned empty copies");
+
+            const options = copies.map((c, i) => {
+              const title = (c && c.title) ? String(c.title).trim() : `文案 ${i + 1}`;
+              const lines = (c && Array.isArray(c.lines)) ? c.lines.map(x => String(x).trim()).filter(Boolean) : [];
+              const text = lines.join("\n").trim();
+              return { title, text };
+            }).filter(o => o && o.text);
+
+            setAiCopyOptions(options);
+            $("copyOut").value = options[0]?.text || "";
+            showToast("已生成文案（DeepSeek）");
+            return;
+          } catch (e) {
+            // 兜底：本地模板生成，保证可用
+          }
+          $("copyOut").value = generateCopyLocal(theme, keywords, ref);
+          setAiCopyOptions([]);
+          showToast("已生成文案（本地模板）");
+        } finally {
+          setButtonLoading(btn, false);
+        }
+      };
+      $("btnCopyClear").onclick = () => {
+        $("copyTheme").value = "";
+        $("copyKeywords").value = "";
+        $("copyRef").value = "";
+        $("copyOut").value = "";
+        try { $("copyCount").value = "6"; } catch (e) {}
+        setAiCopyOptions([]);
+        showToast("已清空");
+      };
+      $("btnCopyCopy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText($("copyOut").value || "");
+          showToast("已复制到剪贴板");
+        } catch (e) {
+          showToast("复制失败，请手动选择复制", "error");
+        }
+      };
+      if ($("copyPick")) $("copyPick").onchange = () => applyAiCopyOption($("copyPick").value);
+
+      $("btnVoicePreview").onclick = () => {
+        const v = $("voiceSelect").value;
+        showToast("试听中…");
+        try {
+          const text = getTtsText(500);
+          showToast("正在合成语音…");
+          apiPost("/api/ai/tts/synthesize", {
+            text,
+            voice: v,
+            speed: 5,
+            pitch: 5,
+            volume: 6,
+            persist: false,
+          }).then((resData) => {
+            if (!resData || resData.code !== 200) throw new Error((resData && resData.msg) || "TTS失败");
+            const url = resData.data && resData.data.preview_url;
+            if (!url) throw new Error("缺少 preview_url");
+            openModal("TTS 试听", "audio", url);
+          }).catch((e) => {
+            showToast(`TTS失败：${e.message}`, "error", 3500);
+          });
+        } catch (e) { showToast(`TTS失败：${e.message}`, "error", 3500); }
+      };
+
+      $("btnVoiceSave").onclick = async () => {
+        const btn = $("btnVoiceSave");
+        setButtonLoading(btn, true);
+        try {
+          const v = $("voiceSelect").value;
+          const text = getTtsText(500);
+          const resData = await apiPost("/api/ai/tts/synthesize", {
+            text,
+            voice: v,
+            speed: 5,
+            pitch: 5,
+            volume: 6,
+            persist: true,
+          });
+          if (!resData || resData.code !== 200) throw new Error((resData && resData.msg) || "生成失败");
+          const mid = resData.data && resData.data.material_id;
+          if (!mid) throw new Error("入库失败（未返回 material_id）");
+          if (!state.timeline) state.timeline = createTimeline();
+          state.timeline.voice = { materialId: Number(mid) };
+          saveTimeline();
+          showToast("已生成并加入素材库，已设为配音");
+          await bootstrapData();
+          setView("ai");
+        } catch (e) {
+          showToast(`生成失败：${e.message}`, "error", 3500);
+        } finally {
+          setButtonLoading(btn, false);
+        }
+      };
+
+      $("aiVideoUpload").onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          showToast("正在上传并添加到剪辑轨道…");
+          const resData = await uploadMaterialFile(file);
+          if (resData.code !== 200) throw new Error(resData.msg || "上传失败");
+          const id = resData.data.material_id;
+          if (!state.timeline) state.timeline = createTimeline();
+          addVideoClip(id);
+          showToast("上传成功，已加入剪辑轨道");
+          await bootstrapData();
+          setView("ai");
+        } catch (err) {
+          showToast(`上传失败：${err.message}`, "error", 3500);
+        } finally {
+          e.target.value = "";
+        }
+      };
+
+      $("btnAiGen").onclick = () => showToast("AI生成（占位）：后续可接入生成式视频/检索素材。");
+      $("btnGenerate").onclick = onGenerate;
+      if ($("btnSubPreview")) {
+        $("btnSubPreview").onclick = async () => {
+          try {
+            const voiceId = state.timeline && state.timeline.voice ? state.timeline.voice.materialId : null;
+            if (!voiceId) return showToast("请先生成配音并设为配音轨（用于取时长）", "error");
+            const subText = getTtsText(500);
+            if (!subText) return showToast("请先生成/填写文案（用于字幕）", "error");
+            const resSub = await apiPost("/api/ai/subtitle/srt", { text: subText, audio_material_id: voiceId });
+            if (!resSub || resSub.code !== 200) throw new Error((resSub && resSub.msg) || "字幕生成失败");
+            const url = resSub.data && resSub.data.preview_url;
+            if (!url) throw new Error("缺少字幕预览链接");
+            $("btnSubDownload").style.display = "inline-flex";
+            $("btnSubDownload").href = url;
+            showToast("字幕已生成，可点击下载SRT");
+          } catch (e) {
+            showToast(`字幕生成失败：${e.message}`, "error", 3500);
+          }
+        };
+      }
+      $("btnFullscreen").onclick = () => {
+        const v = $("aiPreviewVideo");
+        if (!v) return;
+        try { if (v.requestFullscreen) v.requestFullscreen(); } catch (e) {}
+      };
+      $("btnOpenOutputs").onclick = () => { setView("cloud"); setCloudTab("outputs"); };
+      window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+    }
+
+    (function init() {
+      initFromUrl();
+      bindEvents();
+      const rememberedView = localStorage.getItem(STORAGE_KEYS.view) || "cloud";
+      const rememberedTab = localStorage.getItem(STORAGE_KEYS.cloudTab) || "videos";
+      const rememberedAiTab = localStorage.getItem(STORAGE_KEYS.aiTab) || "copy";
+      state.timeline = loadTimeline();
+      try { $("outSpeed").value = String(state.timeline.global.speed || 1.0); } catch (e) {}
+      setView(rememberedView);
+      setCloudTab(rememberedTab);
+      setAiTab(rememberedAiTab);
+      bootstrapVoices();
+      bootstrapData();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Flask==2.3.3
+Flask-CORS==4.0.0
+# 若后续用FFmpeg，需安装：
+ffmpeg-python==0.2.0
+openai>=1.0.0
+requests>=2.31.0
+# 若用OpenCV，需安装：
+opencv-python==4.8.1.78

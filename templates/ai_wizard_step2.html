@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 剪辑向导 - 第 2 步</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; background: #0b1020; color: #e8ecff; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { opacity: .85; font-size: 13px; margin-top: 4px; line-height: 1.4; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.12); font-size: 12px; }
+    .grid { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 14px; padding: 14px; }
+    .card h3 { margin: 0 0 10px; font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .field { flex: 1; min-width: 220px; }
+    label { display: block; font-size: 13px; opacity: .9; margin: 6px 0; }
+    input[type="text"], textarea, select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.18); color: #e8ecff; outline: none; }
+    textarea { min-height: 130px; resize: vertical; }
+    .btn { appearance: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.10); color: #e8ecff; padding: 10px 12px; border-radius: 12px; cursor: pointer; font-weight: 650; }
+    .btn.primary { background: #4f7cff; border-color: #4f7cff; color: #07102a; }
+    .btn.danger { background: rgba(255,90,90,.18); border-color: rgba(255,90,90,.35); }
+    .muted { opacity: .8; font-size: 13px; line-height: 1.45; }
+    .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: rgba(0,0,0,.75); border: 1px solid rgba(255,255,255,.14); padding: 10px 12px; border-radius: 12px; font-size: 13px; display: none; max-width: 88vw; }
+    .list { margin-top: 10px; display: grid; grid-template-columns: 1fr; gap: 8px; max-height: 320px; overflow: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); padding: 10px; background: rgba(0,0,0,.14); }
+    .item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.10); background: rgba(255,255,255,.06); }
+    .item .meta { opacity: .85; font-size: 12px; }
+    .item .left { display: flex; gap: 10px; align-items: center; min-width: 0; }
+    .item .name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
+    .item input { transform: translateY(1px); }
+    audio { width: 100%; margin-top: 8px; }
+    .nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .divider { height: 1px; background: rgba(255,255,255,.10); margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="title">AI 剪辑向导 <span class="pill">第 2/3 步</span></div>
+        <div class="sub">在这里完成文案、配音、素材选择等配置。完成后进入总结页生成视频。</div>
+      </div>
+      <div class="row">
+        <a class="btn" href="/ai">上一步</a>
+        <a class="btn" href="/">返回素材库</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card" id="cardCopy" style="display:none;">
+        <h3>文案生成/编辑</h3>
+        <div class="row">
+          <div class="field">
+            <label>主题</label>
+            <input id="copyTheme" type="text" placeholder="例如：冬天烧烤" />
+          </div>
+          <div class="field">
+            <label>关键词（可选）</label>
+            <input id="copyKeywords" type="text" placeholder="例如：温暖、治愈、街景…" />
+          </div>
+          <div class="field">
+            <label>生成数量（1~10）</label>
+            <input id="copyCount" type="text" value="6" />
+          </div>
+        </div>
+        <label>参考文案（可选）</label>
+        <textarea id="copyRef" placeholder="粘贴一段参考文案（可空）。"></textarea>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn primary" id="btnCopyGen">生成</button>
+          <button class="btn" id="btnCopyClear">清空</button>
+        </div>
+        <div class="row" id="copyPickRow" style="margin-top:10px;display:none;">
+          <div class="field">
+            <label>选择文案版本</label>
+            <select id="copyPick"></select>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <label>文案预览/编辑</label>
+        <textarea id="copyOut" placeholder="生成的文案会出现在这里，你也可以直接编辑。"></textarea>
+        <div class="muted" style="margin-top:8px;">提示：配音默认取第一段文字（最多 300 字）。</div>
+      </div>
+
+      <div class="card" id="cardTts" style="display:none;">
+        <h3>配音（TTS）</h3>
+        <div class="row">
+          <div class="field">
+            <label>音色</label>
+            <select id="voiceSelect"></select>
+          </div>
+          <div class="field">
+            <label>语速/音调/音量</label>
+            <div class="row" style="gap:8px;">
+              <input id="ttsSpeed" type="text" placeholder="语速 0~15" value="5" />
+              <input id="ttsPitch" type="text" placeholder="音调 0~15" value="5" />
+              <input id="ttsVolume" type="text" placeholder="音量 0~15" value="6" />
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" id="btnTtsPreview">试听</button>
+          <button class="btn primary" id="btnTtsPersist">生成并作为 BGM 入库</button>
+        </div>
+        <audio id="ttsAudio" controls style="display:none;"></audio>
+        <div class="muted" id="ttsHint" style="margin-top:8px;">“生成并入库”会把音频写入素材库并自动选为 BGM。</div>
+      </div>
+
+      <div class="card" id="cardMaterials" style="display:none;">
+        <h3>选择素材</h3>
+        <div class="row">
+          <div class="field">
+            <label>搜索</label>
+            <input id="matSearch" type="text" placeholder="按名称筛选…" />
+          </div>
+          <div class="field" id="speedBox" style="display:none;">
+            <label>播放速度（0.5~2.0）</label>
+            <input id="speed" type="text" value="1.0" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="row" style="align-items:flex-end;">
+          <div class="field">
+            <label>视频素材（至少选 1 个）</label>
+          </div>
+          <button class="btn" id="btnRefreshMats">刷新</button>
+        </div>
+        <div class="list" id="videoList"></div>
+
+        <div class="divider"></div>
+        <label>BGM 音频素材（可选）</label>
+        <div class="list" id="audioList"></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn danger" id="btnClearBgm">清空 BGM 选择</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>下一步</h3>
+        <div class="muted">
+          完成配置后进入总结页：确认文案/音色/素材，并生成视频任务（异步）。
+        </div>
+        <div class="nav">
+          <a class="btn" href="/ai">上一步</a>
+          <button class="btn primary" id="btnNext">进入总结页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "ve.aiWizard";
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) { return {}; }
+    }
+    function saveState(patch) {
+      const prev = loadState();
+      const merged = { ...prev, ...patch, updatedAt: Date.now() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      return merged;
+    }
+    function ensureDefaults() {
+      const s = loadState();
+      const modules = s.modules || { copy: true, tts: true, materials: true, speed: true };
+      const next = {
+        modules,
+        copy: s.copy || { theme: "", keywords: "", reference: "", out: "", count: 6, options: [], selectedIndex: 0 },
+        tts: s.tts || { voice: "female", speed: 5, pitch: 5, volume: 6, lastPreviewUrl: "", lastMaterialId: null },
+        edit: s.edit || { video_ids: [], bgm_id: null, speed: 1.0 },
+      };
+      saveState(next);
+      return loadState();
+    }
+
+    async function apiGet(path) {
+      const r = await fetch(path, { method: "GET" });
+      return await r.json();
+    }
+    async function apiPost(path, data) {
+      const r = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data || {}),
+      });
+      return await r.json();
+    }
+    function toast(msg, ms = 2500) {
+      const el = document.getElementById("toast");
+      el.textContent = String(msg || "");
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, ms);
+    }
+    function clampInt(v, min, max, fallback) {
+      const n = Number.parseInt(String(v), 10);
+      if (Number.isFinite(n)) return Math.max(min, Math.min(max, n));
+      return fallback;
+    }
+    function clampFloat(v, min, max, fallback) {
+      const n = Number.parseFloat(String(v));
+      if (Number.isFinite(n)) return Math.max(min, Math.min(max, n));
+      return fallback;
+    }
+    function toPreviewUrl(relPath) {
+      const p = String(relPath || "").replace(/\\\\/g, "/");
+      const idx = p.indexOf("uploads/");
+      if (idx >= 0) return "/uploads/" + p.slice(idx + "uploads/".length);
+      return "/uploads/" + p.replace(/^\\/+/, "");
+    }
+
+    function getCopyTextForTts() {
+      const out = (document.getElementById("copyOut")?.value || "").trim();
+      const theme = (document.getElementById("copyTheme")?.value || "").trim();
+      const raw = out || theme || "你好，欢迎来到 AI 视频剪辑。";
+      const cleaned = raw
+        .split("\\n")
+        .map(s => String(s || "").trim())
+        .filter(Boolean)
+        .filter(s => !/^(方案\\d+|镜头建议|字幕\\/分句|旁白示例|结尾引导|场景\\/拍摄建议)[:：]?/.test(s))
+        .join("\\n");
+      // 后端限制 text <= 500
+      return cleaned.slice(0, 500);
+    }
+
+    async function bootstrapVoices(selected) {
+      const sel = document.getElementById("voiceSelect");
+      sel.innerHTML = `<option value="female">标准女声</option><option value="male">标准男声</option>`;
+      try {
+        const res = await apiGet("/api/ai/tts/voices");
+        if (!res || res.code !== 200) return;
+        const voices = Array.isArray(res.data) ? res.data : [];
+        if (voices.length === 0) return;
+        sel.innerHTML = voices.map(v => {
+          const value = (v && (v.key ?? v.id)) ?? "";
+          const name = (v && v.name) ? String(v.name) : String(value);
+          return `<option value="${String(value)}">${name}</option>`;
+        }).join("");
+        if (selected) sel.value = selected;
+      } catch (e) {}
+    }
+
+    let _materials = [];
+    function renderMaterials() {
+      const state = loadState();
+      const q = (document.getElementById("matSearch").value || "").trim().toLowerCase();
+      const mats = _materials.filter(m => !q || String(m.name || "").toLowerCase().includes(q));
+      const videos = mats.filter(m => m.type === "video");
+      const audios = mats.filter(m => m.type === "audio");
+
+      const selectedVideos = new Set((state.edit && state.edit.video_ids) || []);
+      const videoList = document.getElementById("videoList");
+      videoList.innerHTML = videos.map(m => {
+        const checked = selectedVideos.has(Number(m.id));
+        return `
+          <div class="item">
+            <div class="left">
+              <input type="checkbox" data-mid="${m.id}" ${checked ? "checked" : ""} />
+              <div style="min-width:0;">
+                <div class="name" title="${String(m.name || "")}">${String(m.name || `视频#${m.id}`)}</div>
+                <div class="meta">ID: ${m.id} · ${String(m.path || "")}</div>
+              </div>
+            </div>
+            <a class="btn" href="${toPreviewUrl(m.path)}" target="_blank" rel="noreferrer">预览</a>
+          </div>
+        `;
+      }).join("") || `<div class="muted">暂无视频素材，请先在素材库上传视频。</div>`;
+
+      const bgmId = (state.edit && state.edit.bgm_id) ?? null;
+      const audioList = document.getElementById("audioList");
+      audioList.innerHTML = audios.map(m => {
+        const checked = bgmId !== null && Number(bgmId) === Number(m.id);
+        return `
+          <div class="item">
+            <div class="left">
+              <input type="radio" name="bgm" data-mid="${m.id}" ${checked ? "checked" : ""} />
+              <div style="min-width:0;">
+                <div class="name" title="${String(m.name || "")}">${String(m.name || `音频#${m.id}`)}</div>
+                <div class="meta">ID: ${m.id} · ${String(m.path || "")}</div>
+              </div>
+            </div>
+            <a class="btn" href="${toPreviewUrl(m.path)}" target="_blank" rel="noreferrer">试听</a>
+          </div>
+        `;
+      }).join("") || `<div class="muted">暂无音频素材（可选）。你也可以用上面的 TTS 生成并入库。</div>`;
+
+      videoList.querySelectorAll('input[type="checkbox"][data-mid]').forEach(el => {
+        el.onchange = () => {
+          const id = Number(el.dataset.mid);
+          const cur = new Set(((loadState().edit || {}).video_ids) || []);
+          if (el.checked) cur.add(id); else cur.delete(id);
+          saveState({ edit: { ...(loadState().edit || {}), video_ids: Array.from(cur) } });
+        };
+      });
+      audioList.querySelectorAll('input[type="radio"][data-mid]').forEach(el => {
+        el.onchange = () => {
+          const id = Number(el.dataset.mid);
+          saveState({ edit: { ...(loadState().edit || {}), bgm_id: id } });
+        };
+      });
+    }
+
+    async function refreshMaterials() {
+      toast("加载素材中…");
+      const res = await apiGet("/api/materials");
+      if (!res || res.code !== 200) throw new Error((res && res.msg) || "获取素材失败");
+      _materials = Array.isArray(res.data) ? res.data : [];
+      renderMaterials();
+      toast("素材已加载");
+    }
+
+    function applyStateToUI() {
+      const state = ensureDefaults();
+      const modules = state.modules || {};
+
+      document.getElementById("cardCopy").style.display = modules.copy === false ? "none" : "block";
+      document.getElementById("cardTts").style.display = modules.tts === false ? "none" : "block";
+      document.getElementById("cardMaterials").style.display = modules.materials === false ? "none" : "block";
+      document.getElementById("speedBox").style.display = (modules.materials !== false && modules.speed !== false) ? "block" : "none";
+
+      document.getElementById("copyTheme").value = state.copy?.theme || "";
+      document.getElementById("copyKeywords").value = state.copy?.keywords || "";
+      document.getElementById("copyRef").value = state.copy?.reference || "";
+      document.getElementById("copyOut").value = state.copy?.out || "";
+      document.getElementById("copyCount").value = String(state.copy?.count ?? 6);
+
+      // restore picker
+      const opts = Array.isArray(state.copy?.options) ? state.copy.options : [];
+      const pickRow = document.getElementById("copyPickRow");
+      const pick = document.getElementById("copyPick");
+      if (opts.length > 1) {
+        pickRow.style.display = "flex";
+        pick.innerHTML = opts.map((o, i) => {
+          const title = (o && o.title) ? String(o.title).trim() : `文案 ${i + 1}`;
+          return `<option value="${i}">${title}</option>`;
+        }).join("");
+        pick.value = String(state.copy?.selectedIndex ?? 0);
+      } else {
+        pickRow.style.display = "none";
+        pick.innerHTML = "";
+      }
+
+      document.getElementById("ttsSpeed").value = String(state.tts?.speed ?? 5);
+      document.getElementById("ttsPitch").value = String(state.tts?.pitch ?? 5);
+      document.getElementById("ttsVolume").value = String(state.tts?.volume ?? 6);
+      document.getElementById("speed").value = String(state.edit?.speed ?? 1.0);
+
+      const last = state.tts?.lastPreviewUrl;
+      const audio = document.getElementById("ttsAudio");
+      if (last) {
+        audio.src = last;
+        audio.style.display = "block";
+      }
+    }
+
+    // Copy events
+    document.getElementById("btnCopyClear").onclick = () => {
+      document.getElementById("copyTheme").value = "";
+      document.getElementById("copyKeywords").value = "";
+      document.getElementById("copyRef").value = "";
+      document.getElementById("copyOut").value = "";
+      document.getElementById("copyCount").value = "6";
+      document.getElementById("copyPickRow").style.display = "none";
+      document.getElementById("copyPick").innerHTML = "";
+      saveState({ copy: { theme: "", keywords: "", reference: "", out: "", count: 6, options: [], selectedIndex: 0 } });
+      toast("已清空");
+    };
+    document.getElementById("btnCopyGen").onclick = async () => {
+      const theme = document.getElementById("copyTheme").value.trim();
+      const keywords = document.getElementById("copyKeywords").value.trim();
+      const reference = document.getElementById("copyRef").value.trim();
+      const count = Math.max(1, Math.min(10, Number.parseInt(String(document.getElementById("copyCount").value || "6"), 10) || 6));
+      if (!theme) return toast("请先填写主题");
+      toast("正在生成文案…", 3000);
+      const res = await apiPost("/api/ai/copy/generate", { theme, keywords, reference, count });
+      if (!res || res.code !== 200) throw new Error((res && res.msg) || "生成失败");
+      const copies = (res.data && res.data.copies) || [];
+      if (!Array.isArray(copies) || copies.length === 0) throw new Error("AI 返回为空");
+      const options = copies.map((c, i) => {
+        const title = (c && c.title) ? String(c.title).trim() : `文案 ${i + 1}`;
+        const lines = (c && Array.isArray(c.lines)) ? c.lines.map(x => String(x).trim()).filter(Boolean) : [];
+        const text = lines.join("\\n").trim();
+        return { title, text };
+      }).filter(o => o && o.text);
+      if (options.length === 0) throw new Error("AI 返回的文案结构不正确");
+
+      const pickRow = document.getElementById("copyPickRow");
+      const pick = document.getElementById("copyPick");
+      pick.innerHTML = options.map((o, i) => `<option value="${i}">${o.title}</option>`).join("");
+      pick.value = "0";
+      pickRow.style.display = options.length > 1 ? "flex" : "none";
+
+      const out = options[0].text;
+      document.getElementById("copyOut").value = out;
+      saveState({ copy: { theme, keywords, reference, out, count, options, selectedIndex: 0 } });
+      toast("文案已生成");
+    };
+
+    // Persist edits to state
+    ["copyTheme", "copyKeywords", "copyRef", "copyOut", "copyCount"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        const theme = document.getElementById("copyTheme").value;
+        const keywords = document.getElementById("copyKeywords").value;
+        const reference = document.getElementById("copyRef").value;
+        const out = document.getElementById("copyOut").value;
+        const count = Math.max(1, Math.min(10, Number.parseInt(String(document.getElementById("copyCount").value || "6"), 10) || 6));
+        const prev = loadState().copy || {};
+        saveState({ copy: { ...prev, theme, keywords, reference, out, count } });
+      });
+    });
+    document.getElementById("copyPick").addEventListener("change", () => {
+      const idx = Number.parseInt(String(document.getElementById("copyPick").value || "0"), 10) || 0;
+      const state = loadState();
+      const options = Array.isArray(state.copy?.options) ? state.copy.options : [];
+      const chosen = options[idx] && options[idx].text ? String(options[idx].text) : "";
+      if (chosen) document.getElementById("copyOut").value = chosen;
+      saveState({ copy: { ...(state.copy || {}), out: chosen, selectedIndex: idx } });
+    });
+    ["ttsSpeed", "ttsPitch", "ttsVolume"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        const tts = loadState().tts || {};
+        saveState({
+          tts: {
+            ...tts,
+            speed: clampInt(document.getElementById("ttsSpeed").value, 0, 15, 5),
+            pitch: clampInt(document.getElementById("ttsPitch").value, 0, 15, 5),
+            volume: clampInt(document.getElementById("ttsVolume").value, 0, 15, 6),
+          }
+        });
+      });
+    });
+    document.getElementById("voiceSelect").addEventListener("change", () => {
+      const tts = loadState().tts || {};
+      saveState({ tts: { ...tts, voice: document.getElementById("voiceSelect").value } });
+    });
+    document.getElementById("speed").addEventListener("input", () => {
+      const v = clampFloat(document.getElementById("speed").value, 0.5, 2.0, 1.0);
+      saveState({ edit: { ...(loadState().edit || {}), speed: v } });
+    });
+
+    // TTS events
+    document.getElementById("btnTtsPreview").onclick = async () => {
+      const state = loadState();
+      const voice = document.getElementById("voiceSelect").value;
+      const text = getCopyTextForTts();
+      const speed = clampInt(document.getElementById("ttsSpeed").value, 0, 15, 5);
+      const pitch = clampInt(document.getElementById("ttsPitch").value, 0, 15, 5);
+      const volume = clampInt(document.getElementById("ttsVolume").value, 0, 15, 6);
+      toast("正在合成语音…", 3000);
+      const res = await apiPost("/api/ai/tts/synthesize", { text, voice, speed, pitch, volume, persist: false });
+      if (!res || res.code !== 200) throw new Error((res && res.msg) || "TTS 失败");
+      const url = res.data && res.data.preview_url;
+      if (!url) throw new Error("缺少 preview_url");
+      const audio = document.getElementById("ttsAudio");
+      audio.src = url;
+      audio.style.display = "block";
+      try { await audio.play(); } catch (e) {}
+      saveState({ tts: { ...(state.tts || {}), voice, speed, pitch, volume, lastPreviewUrl: url } });
+      toast("试听已生成");
+    };
+    document.getElementById("btnTtsPersist").onclick = async () => {
+      const state = loadState();
+      const voice = document.getElementById("voiceSelect").value;
+      const text = getCopyTextForTts();
+      const speed = clampInt(document.getElementById("ttsSpeed").value, 0, 15, 5);
+      const pitch = clampInt(document.getElementById("ttsPitch").value, 0, 15, 5);
+      const volume = clampInt(document.getElementById("ttsVolume").value, 0, 15, 6);
+      toast("正在生成并入库…", 3500);
+      const res = await apiPost("/api/ai/tts/synthesize", { text, voice, speed, pitch, volume, persist: true });
+      if (!res || res.code !== 200) throw new Error((res && res.msg) || "TTS 入库失败");
+      const mid = res.data && res.data.material_id;
+      if (!mid) throw new Error("未返回 material_id");
+      saveState({
+        tts: { ...(state.tts || {}), voice, speed, pitch, volume, lastPreviewUrl: res.data.preview_url || "" , lastMaterialId: mid },
+        edit: { ...(state.edit || {}), bgm_id: Number(mid) }
+      });
+      await refreshMaterials();
+      toast("已生成并设为 BGM");
+    };
+
+    // Materials events
+    document.getElementById("matSearch").addEventListener("input", () => renderMaterials());
+    document.getElementById("btnRefreshMats").onclick = () => refreshMaterials().catch(e => toast(`加载失败：${e.message}`, 3500));
+    document.getElementById("btnClearBgm").onclick = () => {
+      saveState({ edit: { ...(loadState().edit || {}), bgm_id: null } });
+      renderMaterials();
+      toast("已清空 BGM");
+    };
+
+    // Next
+    document.getElementById("btnNext").onclick = () => {
+      const state = loadState();
+      const vids = (state.edit && state.edit.video_ids) || [];
+      if (!Array.isArray(vids) || vids.length === 0) return toast("请至少选择 1 个视频素材");
+      location.href = "/ai/step3";
+    };
+
+    (async function init() {
+      const state = ensureDefaults();
+      applyStateToUI();
+      await bootstrapVoices(state.tts?.voice || "female");
+      if ((loadState().modules || {}).materials !== false) {
+        try { await refreshMaterials(); } catch (e) { toast(`加载素材失败：${e.message}`, 3500); }
+      }
+    })().catch(e => toast(`初始化失败：${e.message}`, 3500));
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 剪辑向导</title>
+  <link rel="stylesheet" href="/static/ai_wizard.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">AI 剪辑向导</div>
+      <div class="sub">左侧导览框保持不变，右侧按步骤切换内容。</div>
+
+      <nav class="nav">
+        <a href="#step1" id="navStep1"><span>1. 选择功能</span><span class="pill">Step 1</span></a>
+        <a href="#step2" id="navStep2"><span>2. 文案/配音/素材</span><span class="pill">Step 2</span></a>
+        <a href="#step3" id="navStep3"><span>3. 总结并生成</span><span class="pill">Step 3</span></a>
+      </nav>
+
+      <div class="sideActions">
+        <a class="btn ghost" href="/">返回素材库</a>
+        <button class="btn" id="btnResetAll" type="button">重置向导数据</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="wrap">
+        <div class="header">
+          <div>
+            <div class="title" id="pageTitle">选择功能</div>
+            <div class="hint" id="pageHint">先选模块，后续步骤只显示你选择的部分。</div>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnPrev" type="button">上一步</button>
+            <button class="btn primary" id="btnNext" type="button">下一步</button>
+          </div>
+        </div>
+
+        <section id="step1" class="active">
+          <div class="card">
+            <h3>功能选择</h3>
+            <div class="step1Grid">
+              <div id="moduleGrid" class="moduleGrid"></div>
+              <div class="muted">
+                默认全选。你也可以只用“文案+配音”快速生成口播音频，再去素材库剪辑。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="step2">
+          <div class="grid">
+            <div class="card" id="cardCopy" style="display:none;">
+              <h3>文案生成/编辑</h3>
+              <div class="row">
+                <div class="field">
+                  <label>主题</label>
+                  <input id="copyTheme" type="text" placeholder="例如：冬天烧烤" />
+                </div>
+                <div class="field">
+                  <label>关键词（可选）</label>
+                  <input id="copyKeywords" type="text" placeholder="例如：温暖、治愈、街景…" />
+                </div>
+                <div class="field">
+                  <label>生成数量（1~10）</label>
+                  <input id="copyCount" type="text" value="6" />
+                </div>
+              </div>
+              <label>参考文案（可选）</label>
+              <textarea id="copyRef" placeholder="粘贴一段参考文案（可空）。"></textarea>
+              <div class="row" style="margin-top:10px;">
+                <button class="btn primary" id="btnCopyGen" type="button">生成</button>
+                <button class="btn" id="btnCopyClear" type="button">清空</button>
+              </div>
+              <div class="row" id="copyPickRow" style="margin-top:10px;display:none;">
+                <div class="field">
+                  <label>选择文案版本</label>
+                  <select id="copyPick"></select>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <label>文案预览/编辑</label>
+              <textarea id="copyOut" placeholder="生成的文案会出现在这里，你也可以直接编辑。"></textarea>
+              <div class="muted" style="margin-top:8px;">提示：配音会读取你编辑框里的文案（最多 500 字）。</div>
+            </div>
+
+            <div class="card" id="cardTts" style="display:none;">
+              <h3>配音（TTS）</h3>
+              <div class="row">
+                <div class="field">
+                  <label>音色</label>
+                  <select id="voiceSelect"></select>
+                </div>
+                <div class="field">
+                  <label>语速/音调/音量</label>
+                  <div class="row" style="gap:8px;">
+                    <input id="ttsSpeed" type="text" placeholder="语速 0~15" value="5" />
+                    <input id="ttsPitch" type="text" placeholder="音调 0~15" value="5" />
+                    <input id="ttsVolume" type="text" placeholder="音量 0~15" value="6" />
+                  </div>
+                </div>
+              </div>
+              <div class="row" style="margin-top:10px;">
+                <button class="btn" id="btnTtsPreview" type="button">试听</button>
+                <button class="btn primary" id="btnTtsPersist" type="button">生成并作为 BGM 入库</button>
+              </div>
+              <audio id="ttsAudio" controls style="display:none;"></audio>
+              <div class="muted" style="margin-top:8px;">选择音色后，会用选中的音色朗读文案编辑框内容。</div>
+            </div>
+
+            <div class="card" id="cardMaterials" style="display:none;">
+              <h3>选择素材</h3>
+              <div class="row">
+                <div class="field">
+                  <label>搜索</label>
+                  <input id="matSearch" type="text" placeholder="按名称筛选…" />
+                </div>
+                <div class="field" id="speedBox" style="display:none;">
+                  <label>播放速度（0.5~2.0）</label>
+                  <input id="speed" type="text" value="1.0" />
+                </div>
+                <button class="btn" id="btnRefreshMats" type="button">刷新</button>
+              </div>
+
+              <div class="divider"></div>
+              <div class="muted">视频素材（至少选 1 个）</div>
+              <div class="list" id="videoList"></div>
+
+              <div class="divider"></div>
+              <div class="muted">BGM 音频素材（可选）</div>
+              <div class="list" id="audioList"></div>
+              <div class="row" style="margin-top:10px;">
+                <button class="btn" id="btnClearBgm" type="button">清空 BGM 选择</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>提示</h3>
+              <div class="muted">如果只想做配音：第 1 步只勾选“文案+配音”，第 2 步生成并入库后就可以回素材库剪辑。</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="step3">
+          <div class="card">
+            <h3>总结</h3>
+            <div class="kvs" id="summary"></div>
+            <div style="margin-top:12px;">
+              <div class="muted" style="margin-bottom:8px;">文案（预览）</div>
+              <pre id="copyPreview"></pre>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <h3>生成视频</h3>
+            <div class="row">
+              <button class="btn primary" id="btnRun" type="button">开始生成</button>
+              <div class="muted" id="taskMeta">未开始</div>
+            </div>
+            <div style="margin-top:10px;">
+              <div class="bar"><div id="barFill"></div></div>
+              <div class="muted" id="taskStatus" style="margin-top:8px;"></div>
+            </div>
+            <div id="resultBox" style="display:none;margin-top:12px;">
+              <video id="resultVideo" controls></video>
+              <div class="row" style="margin-top:10px;">
+                <a class="btn" id="btnDownload" href="#" target="_blank" rel="noreferrer">下载视频</a>
+                <a class="btn" id="btnOpenOutputs" href="/?tab=outputs" target="_blank" rel="noreferrer">打开成品列表</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/ai_wizard.js"></script>
+</body>
+</html>

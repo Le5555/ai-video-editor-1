@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 剪辑向导 - 第 3 步</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; background: #0b1020; color: #e8ecff; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { opacity: .85; font-size: 13px; margin-top: 4px; line-height: 1.4; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.12); font-size: 12px; }
+    .card { margin-top: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 14px; padding: 14px; }
+    .card h3 { margin: 0 0 10px; font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn { appearance: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.10); color: #e8ecff; padding: 10px 12px; border-radius: 12px; cursor: pointer; font-weight: 650; text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
+    .btn.primary { background: #4f7cff; border-color: #4f7cff; color: #07102a; }
+    .btn.ghost { background: transparent; }
+    .muted { opacity: .82; font-size: 13px; line-height: 1.45; }
+    pre { white-space: pre-wrap; word-break: break-word; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.16); margin: 0; max-height: 240px; overflow: auto; }
+    .kvs { display: grid; grid-template-columns: 160px 1fr; gap: 8px 10px; }
+    @media (max-width: 720px) { .kvs { grid-template-columns: 1fr; } }
+    .kvk { opacity: .85; font-size: 13px; }
+    .kvv { font-size: 13px; }
+    .bar { height: 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.18); overflow: hidden; }
+    .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #4f7cff, #7cd6ff); }
+    video { width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.16); }
+    .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: rgba(0,0,0,.75); border: 1px solid rgba(255,255,255,.14); padding: 10px 12px; border-radius: 12px; font-size: 13px; display: none; max-width: 88vw; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="title">AI 剪辑向导 <span class="pill">第 3/3 步</span></div>
+        <div class="sub">确认配置并生成视频（异步任务）。</div>
+      </div>
+      <div class="row">
+        <a class="btn" href="/ai/step2">返回配置</a>
+        <a class="btn ghost" href="/">返回素材库</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>总结</h3>
+      <div class="kvs" id="summary"></div>
+      <div style="margin-top:12px;">
+        <div class="muted" style="margin-bottom:8px;">文案（预览）</div>
+        <pre id="copyPreview"></pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>生成视频</h3>
+      <div class="row">
+        <button class="btn primary" id="btnRun">开始生成</button>
+        <div class="muted" id="taskMeta">未开始</div>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="muted" id="taskStatus" style="margin-top:8px;"></div>
+      </div>
+      <div id="resultBox" style="display:none;margin-top:12px;">
+        <video id="resultVideo" controls></video>
+        <div class="row" style="margin-top:10px;">
+          <a class="btn" id="btnDownload" href="#" target="_blank" rel="noreferrer">下载视频</a>
+          <a class="btn" id="btnOpenOutputs" href="/?tab=outputs" target="_blank" rel="noreferrer">打开成品列表</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "ve.aiWizard";
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) { return {}; }
+    }
+
+    async function apiGet(path) {
+      const r = await fetch(path, { method: "GET" });
+      return await r.json();
+    }
+    async function apiPost(path, data) {
+      const r = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data || {}),
+      });
+      return await r.json();
+    }
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    function toast(msg, ms = 2500) {
+      const el = document.getElementById("toast");
+      el.textContent = String(msg || "");
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, ms);
+    }
+
+    function renderSummary() {
+      const s = loadState();
+      const mods = s.modules || {};
+      const vids = (s.edit && s.edit.video_ids) || [];
+      const bgm = (s.edit && s.edit.bgm_id) ?? null;
+      const speed = (s.edit && s.edit.speed) ?? 1.0;
+      const voice = (s.tts && s.tts.voice) || "female";
+      const lastTts = (s.tts && (s.tts.lastMaterialId ?? null)) ?? null;
+
+      const sum = document.getElementById("summary");
+      const enabled = Object.keys(mods).length ? Object.entries(mods).filter(([,v]) => v !== false).map(([k]) => k).join(", ") : "默认（全开）";
+      sum.innerHTML = `
+        <div class="kvk">启用模块</div><div class="kvv">${enabled}</div>
+        <div class="kvk">视频素材</div><div class="kvv">${Array.isArray(vids) ? vids.length : 0} 个（${(Array.isArray(vids) ? vids.slice(0,8).join(", ") : "")}${(Array.isArray(vids) && vids.length > 8) ? "…" : ""}）</div>
+        <div class="kvk">BGM 素材</div><div class="kvv">${bgm ? `ID: ${bgm}${lastTts && Number(bgm) === Number(lastTts) ? "（来自 TTS 入库）" : ""}` : "未选择"}</div>
+        <div class="kvk">播放速度</div><div class="kvv">${speed}</div>
+        <div class="kvk">音色</div><div class="kvv">${voice}</div>
+      `;
+
+      const text = (s.copy && s.copy.out) ? String(s.copy.out).trim() : "";
+      document.getElementById("copyPreview").textContent = text ? text.slice(0, 1200) : "（未生成/未填写文案）";
+    }
+
+    function setProgress(pct) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      document.getElementById("barFill").style.width = `${p}%`;
+    }
+
+    async function pollTask(taskId) {
+      while (true) {
+        const res = await apiGet(`/api/tasks/${taskId}`);
+        if (!res || res.code !== 200) throw new Error((res && res.msg) || "获取任务失败");
+        const t = res.data || {};
+        const status = String(t.status || "");
+        const prog = Number(t.progress || 0);
+        setProgress(prog);
+        document.getElementById("taskStatus").textContent = `状态：${status} · 进度：${prog}%${t.error_message ? " · " + t.error_message : ""}`;
+        if (status === "success") return t;
+        if (status === "fail") throw new Error(String(t.error_message || "任务失败"));
+        await sleep(1000);
+      }
+    }
+
+    async function run() {
+      const s = loadState();
+      const video_ids = (s.edit && s.edit.video_ids) || [];
+      const bgm_id = (s.edit && s.edit.bgm_id) ?? null;
+      const speed = (s.edit && s.edit.speed) ?? 1.0;
+
+      if (!Array.isArray(video_ids) || video_ids.length === 0) {
+        toast("缺少视频素材：请返回第 2 步选择素材", 3500);
+        return;
+      }
+
+      document.getElementById("btnRun").disabled = true;
+      document.getElementById("taskMeta").textContent = "正在创建任务…";
+      document.getElementById("taskStatus").textContent = "";
+      setProgress(2);
+
+      const res = await apiPost("/api/editor/edit_async", { video_ids, bgm_id, speed });
+      if (!res || res.code !== 200) throw new Error((res && res.msg) || "创建任务失败");
+      const taskId = res.data && res.data.task_id;
+      if (!taskId) throw new Error("未返回 task_id");
+
+      document.getElementById("taskMeta").textContent = `任务 ID：${taskId}`;
+      document.getElementById("taskStatus").textContent = "状态：pending";
+      setProgress(5);
+
+      const task = await pollTask(taskId);
+      setProgress(100);
+      const previewUrl = task.preview_url;
+      const filename = task.output_filename;
+      if (!previewUrl || !filename) throw new Error("任务完成但缺少 preview_url/output_filename");
+
+      const box = document.getElementById("resultBox");
+      const video = document.getElementById("resultVideo");
+      video.src = previewUrl;
+      box.style.display = "block";
+
+      const down = document.getElementById("btnDownload");
+      down.href = `/api/download/video/${encodeURIComponent(filename)}`;
+      toast("生成完成");
+    }
+
+    document.getElementById("btnRun").onclick = () => {
+      run().catch(e => {
+        document.getElementById("btnRun").disabled = false;
+        document.getElementById("taskMeta").textContent = "失败";
+        document.getElementById("taskStatus").textContent = `错误：${e.message}`;
+        toast(`生成失败：${e.message}`, 4500);
+      });
+    };
+
+    renderSummary();
+  </script>
+</body>
+</html>
+
